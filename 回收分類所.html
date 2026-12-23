@@ -1,0 +1,404 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>body{margin:0}</style>
+</head>
+<body>
+<title>回收分類所</title>
+<meta name="claude:search" content="《回收分類所》Sorting Station 是台灣垃圾回收分類的嚴肅遊戲。玩家把輸送帶上的廢棄物在拆解工作台分離後拖進回收桶，共三關，附前後測與誤判率統計。">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* 版面：HUD → 輸送帶 → 拆解工作台 → 回收桶，直向一屏 */
+:root{color-scheme:light;--bg:#dfe7e4;--panel:#fff;--ink:#17302c;--muted:#566d68;--line:#b7c8c3;--accent:#0b7a5f;--belt:#34403f;--warn:#f2b705;--bad:#c4321f;--good:#0b7a5f;
+--paper:#2568c4;--container:#7a4bb5;--plastic:#d96c00;--metal:#5c6b78;--trash:#3b3b3b;--battery:#c4321f;}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;font-size:15px;line-height:1.6;-webkit-user-select:none;user-select:none}
+#app{height:100%;box-sizing:border-box;max-width:860px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));overflow:auto}
+h1{font-size:2rem;margin:0;line-height:1.3}h2{font-size:1.3rem;margin:0}h3{font-size:1rem;margin:0}p{margin:0}
+.screen{display:flex;flex-direction:column;gap:12px;padding-block:18px}
+.card{background:var(--panel);border:2px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px}
+button{font:inherit;color:var(--ink);background:var(--panel);border:2px solid var(--ink);border-radius:8px;padding:9px 14px;cursor:pointer;min-height:44px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1 1 140px;min-width:0}
+.muted{color:var(--muted);font-size:.88rem}
+.stripe{height:12px;border-radius:4px;background:repeating-linear-gradient(135deg,var(--warn) 0 14px,var(--ink) 14px 28px)}
+input,textarea{font:inherit;padding:8px;border:2px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);-webkit-user-select:text;user-select:text;width:100%;box-sizing:border-box}
+/* 遊戲畫面 */
+#game{height:100%;display:flex;flex-direction:column;gap:8px;padding-block:8px;box-sizing:border-box;min-height:540px}
+.hud{display:grid;grid-template-columns:repeat(5,1fr) auto;gap:4px;align-items:center}
+.hud div{background:var(--panel);border-radius:8px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums;padding:2px;min-width:0}
+.hud small{display:block;font-weight:400;font-size:.68rem;color:var(--muted)}
+.hud button{min-height:40px;padding:4px 10px}
+#belt{position:relative;height:118px;flex:none;border-radius:10px;overflow:hidden;background:var(--belt);border-block:8px solid #1d2625}
+#belt::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 38px,#ffffff17 38px 42px);background-position-x:var(--off,0)}
+#belt .end{position:absolute;right:0;top:0;bottom:0;width:10px;background:repeating-linear-gradient(135deg,var(--warn) 0 7px,#111 7px 14px)}
+.item{width:84px;height:92px;box-sizing:border-box;background:#f7faf9;border:4px solid #f7faf9;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;touch-action:none;cursor:grab;color:#17302c;flex:none}
+.item svg{width:52px;height:52px;pointer-events:none}
+.item span{font-size:.7rem;line-height:1.15;text-align:center;pointer-events:none;padding:0 2px}
+#belt .item{position:absolute;top:5px;left:0}
+.item.sel{outline:4px solid var(--warn)}
+.item.drag{position:fixed!important;z-index:50;pointer-events:none;transform:none!important;box-shadow:0 10px 24px #0006;left:0;top:0}
+#bench{flex:1;min-height:150px;background:#c9a97a;border:3px solid #8a6a3f;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;overflow:auto}
+#bench h3{font-size:.9rem;color:#3b2a12}
+#parts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#acts button{background:var(--warn);font-weight:700}
+#bins{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;flex:none}
+#bins.four{grid-template-columns:repeat(2,1fr)}
+.bin{color:#fff;border:0;border-top:10px solid #0005;min-height:66px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.3;padding:4px;touch-action:manipulation}
+.bin small{font-weight:400;font-size:.68rem;opacity:.9}
+.bin.over{outline:5px solid var(--warn)}
+#msg{min-height:2.9em;background:var(--panel);border-radius:8px;padding:4px 10px;font-size:.85rem;display:flex;align-items:center;border-left:8px solid var(--accent)}
+#msg.bad{border-color:var(--bad);background:#fde5e1}
+.overlay{position:fixed;inset:0;background:#0b1a17bb;z-index:60;display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top,0px)) 16px max(16px,env(safe-area-inset-bottom,0px))}
+.overlay .card{max-width:420px;width:100%;max-height:100%;overflow:auto;border-color:var(--bad)}
+#game.fire #belt{animation:fire .35s infinite alternate}
+@keyframes fire{to{box-shadow:inset 0 0 0 60px #ff3b1fcc}}
+@media (prefers-reduced-motion:reduce){#game.fire #belt{animation:none;box-shadow:inset 0 0 0 8px #ff3b1f}}
+table{border-collapse:collapse;width:100%;font-size:.85rem;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left}
+.scroll{overflow-x:auto}
+/* 首頁動畫 */
+.hero{position:relative;background:#17302c;border-radius:14px;overflow:hidden;color:#fff;flex:none}
+.hero .title{padding:16px 16px 10px}
+.hero h1{color:#fff;font-size:2.4rem;letter-spacing:.08em}
+.hero .title p{font-size:.85rem;color:#cfe3dd}
+.hero .logo{position:absolute;right:14px;top:14px;width:64px;height:64px;animation:spin 9s linear infinite}
+.lane{position:relative;height:70px;background:repeating-linear-gradient(90deg,#34403f 0 38px,#4a5756 38px 42px);border-block:6px solid #0e1d1a;animation:roll 1.2s linear infinite}
+.lane i{position:absolute;top:8px;left:0;width:54px;height:54px;border-radius:10px;background:#f7faf9;display:flex;align-items:center;justify-content:center;animation:ride 12s linear infinite;animation-delay:var(--d);transform:translateX(-70px)}
+.lane svg{width:42px;height:42px}
+.mini{display:flex;justify-content:center;gap:10px;padding:12px 8px}
+.mini b{width:34px;height:36px;border-radius:3px 3px 8px 8px;border-top:6px solid #fff9;animation:hop 3s ease-in-out infinite;animation-delay:var(--d)}
+.home .card,.home .row{animation:rise .45s ease-out backwards;animation-delay:var(--d,0s)}
+.home button:not(:disabled){transition:transform .12s}
+.home button:not(:disabled):hover{transform:translateY(-2px)}
+.home button:not(:disabled):active{transform:scale(.97)}
+@keyframes ride{from{transform:translateX(-70px)}to{transform:translateX(min(860px,100vw))}}
+@keyframes roll{to{background-position-x:42px}}
+@keyframes hop{0%,70%,100%{transform:translateY(0)}80%{transform:translateY(-8px)}90%{transform:translateY(0) scaleY(.9)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+@media (prefers-reduced-motion:reduce){.hero *,.home *{animation:none!important}.lane i{transform:none;left:var(--x)}}
+</style>
+<div id="app"></div>
+<script>
+"use strict";
+/* ---------- 圖示 ---------- */
+const S=b=>`<svg viewBox="0 0 48 48" aria-hidden="true" stroke="#17302c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${b}</svg>`;
+const I={
+pet:S('<path d="M20 4h8v7l5 7v24q0 3-3 3H18q-3 0-3-3V18l5-7z" fill="#bfe6f5"/><path d="M15 24h18v10H15z" fill="#2568c4"/><path d="M20 4h8v4h-8z" fill="#fff"/>'),
+news:S('<path d="M7 9h34v30H7z" fill="#eee9da"/><path d="M12 15h24M12 22h10M12 28h10M12 33h10M27 22h9v11h-9z" fill="none"/>'),
+chop:S('<path d="M12 43 26 5l4 1-14 38z" fill="#d9a866"/><path d="M24 44 34 6l4 1-10 38z" fill="#d9a866"/>'),
+can:S('<rect x="13" y="8" width="22" height="34" rx="4" fill="#cfd8de"/><path d="M13 17h22v16H13z" fill="#d9402f"/><ellipse cx="24" cy="9" rx="10" ry="3" fill="#eef2f4"/>'),
+box:S('<path d="M6 16 24 8l18 8v20l-18 8-18-8z" fill="#c79a62"/><path d="M6 16l18 8 18-8M24 24v20" fill="none"/>'),
+milkjug:S('<path d="M16 12h12v-7h7v8l3 6v22q0 3-3 3H13q-3 0-3-3V21z" fill="#f4f4ee"/><path d="M26 17q8 1 7 8" fill="none"/>'),
+tissue:S('<path d="M10 30q-4-12 8-12 2-10 13-4 12 0 7 13 4 12-11 13-13 4-17-10z" fill="#fff"/><circle cx="27" cy="28" r="5" fill="#c9a45c" stroke="none"/>'),
+receipt:S('<path d="M13 5h22v38l-4-3-3 3-4-3-4 3-3-3-4 3z" fill="#fff"/><path d="M18 12h12M18 18h12M18 24h8" fill="none"/><path d="M18 30v6m3-6v6m2-6v6m4-6v6m3-6v6" fill="none"/>'),
+straw:S('<path d="M15 44 27 12l12-6 2 5-10 5-11 30z" fill="#ff8aa0"/>'),
+pizza:S('<path d="M5 14h38v28H5z" fill="#c79a62"/><circle cx="24" cy="28" r="11" fill="none"/><circle cx="17" cy="24" r="5" fill="#e0a800" stroke="none"/><circle cx="31" cy="33" r="6" fill="#d9642f" stroke="none"/>'),
+carton:S('<path d="M13 16l6-10h14l3 10v27H13z" fill="#fff"/><path d="M13 16h23M19 6l-1 10" fill="none"/><path d="M13 25h23v10H13z" fill="#4aa3df"/>'),
+foil:S('<path d="M13 11h22v32H13z" fill="#f2b705"/><path d="M28 11V4l6-2" fill="none"/><circle cx="24" cy="27" r="7" fill="#e86a2a"/>'),
+boba:S('<path d="M12 14h24l-4 30H16z" fill="#f6e3c4"/><path d="M14 27h20l-2 15H18z" fill="#b9824c"/><path d="M11 10h26v4H11z" fill="#f28ab2"/><path d="M26 10l5-8" stroke-width="4"/>'),
+lidcup:S('<path d="M13 15h22l-4 29H17z" fill="#fff"/><path d="M15 26h18l-2 11H17z" fill="#8a5a36"/><path d="M10 10h28v5H10zM15 6h18v4H15z" fill="#dfe9ee"/>'),
+cup:S('<path d="M13 12h22l-4 32H17z" fill="#fff"/><path d="M15 23h18l-1 9H16z" fill="#0b7a5f"/>'),
+film:S('<path d="M8 20q16-16 32-2-5 16-19 17-13-3-13-15z" fill="#f9c6d9"/><path d="M14 21q9-6 18-3M16 28q7-3 14-2" fill="none"/>'),
+lid:S('<ellipse cx="24" cy="30" rx="19" ry="8" fill="#dfe9ee"/><path d="M13 29q0-12 11-12t11 12" fill="#eef5f8"/>'),
+bento:S('<path d="M5 15h38l-5 27H10z" fill="#e8d3a8"/><path d="M24 15l-2 27" fill="none"/><circle cx="16" cy="26" r="5" fill="#8a4b22" stroke="none"/><circle cx="31" cy="32" r="6" fill="#d98a00" stroke="none"/><path d="M28 21l7 2" stroke="#3b8a3b" stroke-width="4"/>'),
+bentoClean:S('<path d="M5 15h38l-5 27H10z" fill="#f5e8c8"/><path d="M24 15l-2 27" fill="none"/>'),
+band:S('<ellipse cx="24" cy="25" rx="16" ry="11" fill="none" stroke="#c4321f" stroke-width="4"/>'),
+aa:S('<rect x="9" y="12" width="13" height="30" rx="3" fill="#e0a800"/><rect x="26" y="12" width="13" height="30" rx="3" fill="#2568c4"/><path d="M13 8h5v4h-5zM30 8h5v4h-5z" fill="#ccc"/>'),
+power:S('<rect x="9" y="7" width="30" height="35" rx="6" fill="#444d56"/><path d="M27 13l-9 14h6l-3 10 10-15h-6z" fill="#f2b705"/>'),
+powerTaped:S('<rect x="9" y="7" width="30" height="35" rx="6" fill="#444d56"/><path d="M12 8h24v9H12z" fill="#e9d38a"/><path d="M27 20l-7 9h5l-2 8 8-10h-5z" fill="#f2b705"/>'),
+spray:S('<rect x="13" y="15" width="22" height="29" rx="5" fill="#ffd27a"/><path d="M17 15v-4h14v4M21 11V6h9" fill="none"/><circle cx="24" cy="29" r="6" fill="#ff8a00"/><path d="M34 6h5M34 3l4-1M34 9l4 1" fill="none"/>'),
+bug:S('<rect x="13" y="15" width="22" height="29" rx="5" fill="#9ccc8a"/><path d="M17 15v-4h14v4M21 11V6h9" fill="none"/><circle cx="24" cy="29" r="5" fill="#333"/><path d="M15 24l5 3M33 24l-5 3M15 35l5-3M33 35l-5-3" fill="none"/>'),
+gas:S('<rect x="12" y="11" width="24" height="33" rx="5" fill="#d9402f"/><path d="M20 11V5h8v6" fill="#bbb"/><path d="M24 20q9 8 0 17-9-8 0-17z" fill="#f2b705"/>'),
+empty:S('<rect x="13" y="15" width="22" height="29" rx="5" fill="#cfd8de"/><path d="M17 15v-4h14v4" fill="none"/><path d="M18 30l5 5 8-10" fill="none" stroke="#0b7a5f" stroke-width="4"/>'),
+cell:S('<path d="M7 17h34v26H7z" fill="#bfe6f5"/><path d="M5 11h38v7H5z" fill="#e8f6fb"/><rect x="12" y="24" width="8" height="15" fill="#e0a800"/><rect x="26" y="24" width="8" height="15" fill="#444d56"/>'),
+tub:S('<path d="M7 17h34l-3 26H10z" fill="#bfe6f5"/><path d="M5 11h38v7H5z" fill="#e8f6fb"/>')
+};
+/* ---------- 題庫 ---------- */
+const BINS={paper:["紙類","報紙、紙箱"],container:["紙容器","紙杯、餐盒、鋁箔包"],plastic:["塑膠","瓶、蓋、盒"],metal:["鐵鋁罐","金屬容器"],trash:["一般垃圾","不可回收"],battery:["廢電池","含鋰電池"]};
+const LV_BINS={1:["paper","plastic","metal","trash"],2:["paper","container","plastic","metal","trash"],3:["paper","container","plastic","metal","trash","battery"]};
+const P=(id,n,icon,bin,why,o={})=>({id,n,icon,bin,why,...o});
+const ITEMS={
+pet:P("pet","寶特瓶","pet","plastic","寶特瓶倒空後屬塑膠容器。"),
+news:P("news","舊報紙","news","paper","乾淨的報紙可回收為紙類。"),
+chop:P("chop","免洗竹筷","chop","trash","沾過食物的免洗竹筷不回收，丟一般垃圾。"),
+can:P("can","空鋁罐","can","metal","鋁罐是高價值的金屬容器。"),
+box:P("box","乾淨紙箱","box","paper","拆平的紙箱屬紙類。"),
+jug:P("jug","鮮奶塑膠瓶","milkjug","plastic","沖淨的塑膠瓶屬塑膠容器。"),
+tissue:P("tissue","用過衛生紙","tissue","trash","用過的衛生紙不能回收。"),
+receipt:P("receipt","電子發票","receipt","trash","電子發票是感熱紙，有化學塗層，不能當紙類回收。"),
+straw:P("straw","塑膠吸管","straw","trash","塑膠吸管請丟一般垃圾。"),
+pizza:P("pizza","油污披薩盒","pizza","trash","紙板已吸滿油污與起司，無法再製紙。"),
+milk:P("milk","空牛奶紙盒","carton","container","紙盒內有淋膜，屬紙容器，要和紙類分開。"),
+foil:P("foil","空鋁箔包","foil","container","鋁箔包歸在紙容器，不是鐵鋁罐。"),
+boba:P("boba","喝剩手搖飲","boba",null,"手搖飲要先倒掉殘液、撕開封膜，再分開丟。",{steps:["倒掉殘液","撕掉封膜"],parts:["pcup","film","straw"]}),
+lidcup:P("lidcup","帶蓋咖啡","lidcup",null,"杯蓋與紙杯材質不同，要分開。",{steps:["倒掉殘液","拆下杯蓋"],parts:["pcup","lid"]}),
+pcup:P("pcup","空紙杯","cup","container","紙杯有防水淋膜，屬紙容器。"),
+film:P("film","塑膠封膜","film","trash","薄封膜回收效益低，本遊戲列為一般垃圾。"),
+lid:P("lid","塑膠杯蓋","lid","plastic","杯蓋屬其他塑膠。"),
+bento:P("bento","油膩便當盒","bento",null,"便當盒清掉廚餘、擦掉油污後，可回收為紙容器。",{steps:["清掉廚餘並擦拭","取下橡皮筋"],parts:["cbento","band"]}),
+cbento:P("cbento","擦淨的紙餐盒","bentoClean","container","擦乾淨的紙餐盒屬紙容器。"),
+band:P("band","橡皮筋","band","trash","橡皮筋丟一般垃圾。"),
+aa:P("aa","廢乾電池","aa","battery","乾電池要單獨回收，混入垃圾車可能起火。",{hazard:1}),
+power:P("power","舊行動電源","power",null,"鋰電池先用膠帶貼住接點防短路，再交付回收。",{steps:["膠帶貼住接點"],parts:["tpower"],hazard:1}),
+tpower:P("tpower","貼好的行動電源","powerTaped","battery","鋰電池受擠壓會短路起火，只能走電池回收。",{hazard:1}),
+spray:P("spray","防曬噴霧","spray",null,"高壓噴霧罐要先在通風處排空。",{steps:["按排氣閥排空"],parts:["espray"],hazard:1}),
+bug:P("bug","殺蟲劑","bug",null,"高壓噴霧罐要先在通風處排空。",{steps:["按排氣閥排空"],parts:["espray"],hazard:1}),
+gas:P("gas","卡式瓦斯罐","gas",null,"瓦斯罐殘氣受壓會爆炸，要先排空。",{steps:["按排氣閥排空"],parts:["espray"],hazard:1}),
+espray:P("espray","排空的金屬罐","empty","metal","排空的噴霧罐、瓦斯罐屬金屬容器。",{hazard:1}),
+cell:P("cell","裝舊電池的盒子","cell",null,"盒子和電池要分開：電池單獨回收。",{steps:["打開盒蓋取出電池"],parts:["tub","aa"],hazard:1}),
+tub:P("tub","空塑膠盒","tub","plastic","清空的塑膠盒屬塑膠。")
+};
+const LEVELS={
+1:{name:"新手報到：基礎四分類",time:40,speed:34,gap:150,goal:700,tip:"把物品拖進正確的桶子，或先點物品再點桶子。彩色外框是分類提示，熟練後會撤除。",pool:["pet","news","chop","can","box","jug","tissue","receipt","straw"]},
+2:{name:"午休尖峰：複合材質拆解",time:60,speed:36,gap:175,goal:1100,tip:"新增「紙容器」桶。點一下複合材質物品送上拆解工作台，完成步驟後把每個零件分別丟掉。",pool:["boba","boba","lidcup","bento","bento","receipt","receipt","pizza","milk","foil","pet","news","can"]},
+3:{name:"危機處理：高風險物品警報",time:60,speed:44,gap:165,goal:1400,tip:"輸送帶加速，混入電池與高壓罐。把它們丟進一般垃圾會引發起火警報。高壓罐要先排氣。",pool:["aa","aa","spray","bug","gas","power","cell","boba","bento","receipt","pizza","foil","pet","can","news"]}
+};
+const QUIZ=[
+["電子發票應該丟哪裡？",["紙類","紙容器","一般垃圾","塑膠"],2],
+["喝完洗淨的手搖飲紙杯屬於？",["紙類","紙容器","一般垃圾","塑膠"],1],
+["手搖飲撕下的塑膠封膜，本遊戲的建議是？",["跟紙杯一起丟紙容器","紙類","一般垃圾","鐵鋁罐"],2],
+["用過的塑膠吸管應該？",["丟塑膠回收","丟一般垃圾","丟紙容器","跟杯子一起丟"],1],
+["沾滿油污起司的披薩紙盒應該？",["紙類","紙容器","一般垃圾","塑膠"],2],
+["喝完的鋁箔包屬於？",["鐵鋁罐","紙類","紙容器","一般垃圾"],2],
+["吃完的紙便當盒，清掉廚餘並擦乾淨後？",["紙類","紙容器","一般垃圾","廚餘"],1],
+["用過的免洗竹筷應該？",["紙類","廚餘","一般垃圾","紙容器"],2],
+["壞掉的行動電源（鋰電池）應該？",["丟一般垃圾","丟塑膠回收","貼好接點後交電池回收","丟鐵鋁罐"],2],
+["還有殘氣的噴霧罐，回收前要？",["戳一個洞","直接丟垃圾車","在通風處按噴頭排空","用力壓扁"],2]
+];
+/* ---------- 儲存 ---------- */
+const KEY="sorting-station-v1";
+const fresh=()=>({code:"P"+Math.floor(1000+Math.random()*9000),pre:null,post:null,stats:{},plays:[],money:0,up:{}});
+let D=fresh();
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.code)D=s}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
+const app=document.getElementById("app");
+const $=s=>app.querySelector(s);
+function screen(html){app.innerHTML=`<div class="screen">${html}</div>`;app.scrollTop=0}
+function on(sel,fn){app.querySelectorAll(sel).forEach(b=>b.onclick=()=>fn(b))}
+/* ---------- 首頁 ---------- */
+function home(){
+G=null;
+const score=q=>q?q.score+" / 10":"尚未作答";
+const ride=["pet","news","can","boba","aa","receipt"],logo=`<svg class="logo" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="#f2b705" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${[0,120,240].map(a=>`<g transform="rotate(${a} 24 24)"><path d="M13 16Q19 6 30 9"/><path d="M26 4l5 5-6 4"/></g>`).join("")}</svg>`;
+screen(`<div class="stripe"></div><div class="hero">${logo}<div class="title"><h1>回收分類所</h1><p>Sorting Station · 第一線分類員值班中<br>受測編號 ${D.code}</p></div>
+<div class="lane" aria-hidden="true">${ride.map((k,i)=>`<i style="--d:${-i*2}s;--x:${8+i*62}px">${I[ITEMS[k].icon]}</i>`).join("")}</div>
+<div class="mini" aria-hidden="true">${["paper","container","plastic","metal","trash","battery"].map((k,i)=>`<b style="background:var(--${k});--d:${i*.18}s"></b>`).join("")}</div></div>
+<div class="card"><p>觀察輸送帶上的廢棄物，需要拆解的先送上工作台，再分進正確的回收桶。</p></div>
+<div class="card"><h3>1. 前測（${score(D.pre)}）</h3><button data-q="pre" ${D.pre?"disabled":""}>作答 10 題前測</button></div>
+<div class="card"><h3>2. 上班</h3>${[1,2,3].map(n=>`<button data-l="${n}" class="${n==1?"primary":""}">第 ${n} 關　${LEVELS[n].name}</button>`).join("")}</div>
+<div class="card"><h3>3. 後測（${score(D.post)}）</h3><button data-q="post" ${D.post?"disabled":""}>作答 10 題後測</button></div>
+<div class="row"><button id="st">學習數據</button><button id="nw">換下一位受測者</button></div>
+<p class="muted">分類判定以全國通用原則為主，各縣市細則可能不同，請依當地清潔隊公告。第 13 組製作。</p>`);
+app.firstElementChild.classList.add("home");app.querySelectorAll(".home .card,.home .row").forEach((c,i)=>c.style.setProperty("--d",i*.08+"s"));
+on("[data-l]",b=>intro(+b.dataset.l));on("[data-q]",b=>quiz(b.dataset.q));on("#st",stats);
+on("#nw",b=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent="再按一次清除本機紀錄";return}D=fresh();save();home()});
+}
+function intro(n){
+const L=LEVELS[n],ups=[["slow","減速馬達：輸送帶慢 12%",300],["time","延長班次：每關多 10 秒",250],["scan","材質掃描儀：每關 3 次提示",200]];
+screen(`<div class="stripe"></div><h2>第 ${n} 關　${L.name}</h2><div class="card"><p>${L.tip}</p><p class="muted">限時 ${L.time} 秒。過關條件：分數 ${L.goal} 以上且正確率 70% 以上。</p></div>
+<div class="card"><h3>分類所工具升級（營運獎金 $${D.money}）</h3>${ups.map(u=>`<button data-u="${u[0]}" data-c="${u[2]}" ${D.up[u[0]]||D.money<u[2]?"disabled":""}>${u[1]}　${D.up[u[0]]?"已安裝":"$"+u[2]}</button>`).join("")}</div>
+<button class="primary" id="go">開始值班</button><button id="bk">回首頁</button>`);
+on("[data-u]",b=>{D.money-=+b.dataset.c;D.up[b.dataset.u]=1;save();intro(n)});on("#go",()=>start(n));on("#bk",home);
+}
+/* ---------- 遊戲 ---------- */
+let G=null,uid=0;
+function start(n){
+const L=LEVELS[n];
+app.innerHTML=`<div id="game">
+<div class="hud"><div><small>時間</small><span id="h-t"></span></div><div><small>分數</small><span id="h-s"></span></div><div><small>連擊</small><span id="h-c"></span></div><div><small>正確率</small><span id="h-a"></span></div><div><small>帶速</small><span id="h-v"></span></div><button id="quit" aria-label="離開">✕</button></div>
+<div id="belt" aria-label="輸送帶"><div class="end"></div></div>
+<div id="msg" role="status">上工了！注意輸送帶。</div>
+<div id="bench"></div>
+<div id="bins" class="${n==1?"four":""}">${LV_BINS[n].map(k=>`<button class="bin" data-b="${k}" style="background:var(--${k})">${BINS[k][0]}<small>${BINS[k][1]}</small></button>`).join("")}</div></div>`;
+let bag=[];
+G={n,left:L.time+(D.up.time?10:0),score:0,combo:0,best:0,ok:0,bad:0,miss:0,belt:[],bench:null,sel:null,pause:false,stop:0,flow:1,last:null,dist:L.gap,wrong:[],scan:D.up.scan?3:0,hintsGone:false,
+next(){if(!bag.length)bag=L.pool.slice().sort(()=>Math.random()-.5);return bag.pop()}};
+on("#quit",home);on("[data-b]",b=>{if(G&&G.sel&&!G.pause)drop(G.sel,b.dataset.b)});
+bench();hud();requestAnimationFrame(tick.bind(null,G));
+}
+const hintOn=()=>G.n==1?G.ok<6:G.n==2?G.ok<4:false;
+function make(id){
+const d=ITEMS[id],e=document.createElement("div");
+e.className="item";e.tabIndex=0;e.setAttribute("role","button");e.setAttribute("aria-label",d.n);
+e.innerHTML=I[d.icon]+`<span>${d.n}</span>`;
+const t={id,d,e,uid:++uid,x:-84,where:"belt"};
+if(hintOn())e.style.borderColor=d.bin?`var(--${d.bin})`:"var(--warn)";
+e.onpointerdown=ev=>grab(ev,t);
+e.onkeydown=ev=>{if(ev.key=="Enter"||ev.key==" "){ev.preventDefault();tap(t)}};
+return t;
+}
+function tick(g,now){
+if(G!==g)return;
+const dt=g.last==null?0:Math.min((now-g.last)/1000,.05);g.last=now;
+const belt=$("#belt");if(!belt)return;
+if(!g.pause&&!document.hidden){
+ g.left-=dt;
+ if(g.stop>0){g.stop-=dt;if(g.stop<=0)$("#game").classList.remove("fire")}
+ else{
+  const v=LEVELS[g.n].speed*g.flow*(D.up.slow?.88:1),dx=v*dt;g.dist+=dx;
+  belt.style.setProperty("--off",((g.off=(g.off||0)+dx)%42)+"px");
+  if(g.dist>=LEVELS[g.n].gap){g.dist=0;const t=make(g.next());g.belt.push(t);belt.append(t.e)}
+  for(const t of g.belt.slice()){
+   if(t===g.drag)continue;
+   t.x+=dx;t.e.style.transform=`translateX(${t.x}px)`;
+   if(t.x>belt.clientWidth-20){remove(t);g.miss++;g.combo=0;g.flow=Math.max(.75,g.flow-.06);say(`漏接了「${t.d.n}」`,true)}
+  }
+ }
+ hud();
+ if(g.left<=0)return finish();
+}
+requestAnimationFrame(tick.bind(null,g));
+}
+function hud(){
+const t=G.ok+G.bad+G.miss;
+$("#h-t").textContent=Math.max(0,Math.ceil(G.left));$("#h-s").textContent=G.score;$("#h-c").textContent="×"+G.combo;
+$("#h-a").textContent=t?Math.round(G.ok/t*100)+"%":"—";$("#h-v").textContent=G.stop>0?"停機":G.flow.toFixed(1)+"x";
+}
+function say(s,bad){const m=$("#msg");if(m){m.textContent=s;m.className=bad?"bad":""}}
+function select(t){
+if(G.sel)G.sel.e.classList.remove("sel");
+G.sel=t;if(t)t.e.classList.add("sel");
+}
+function tap(t){
+if(!G||G.pause)return;
+if(t.d.steps&&t.where=="belt")return toBench(t);
+select(t);
+say(G.scan>0?(G.scan--,`掃描：${t.d.n} → ${t.d.bin?BINS[t.d.bin][0]:"需先拆解"}（剩 ${G.scan} 次）`):`已選取「${t.d.n}」，點一個回收桶`);
+}
+function toBench(t){
+if(t.where!="belt")return;
+if(!t.d.steps)return say("這個物品只有單一材質，直接分類就好。");
+if(G.bench)return say("工作台還在忙，先把上面的零件分完。",true);
+G.belt.splice(G.belt.indexOf(t),1);select(null);t.e.remove();
+G.bench={item:t.d,step:0,parts:[]};bench();say(`「${t.d.n}」上工作台了，依序完成拆解。`);
+}
+function bench(){
+const b=$("#bench"),w=G.bench;
+if(!w){b.innerHTML=`<h3>拆解工作台</h3><p class="muted" style="color:#3b2a12;margin:auto;text-align:center">${G.n==1?"本關都是單一材質，工作台暫不使用。":"點一下（或拖曳）複合材質物品到這裡"}</p>`;return}
+const done=w.step>=(w.item.steps||[]).length;
+b.innerHTML=`<h3>拆解工作台：${w.item.n}</h3><div id="parts"></div><div id="acts"></div>`;
+const box=$("#parts");
+if(!done){
+ box.innerHTML=`<div class="item" style="cursor:default">${I[w.item.icon]}<span>${w.item.n}</span></div>`;
+ const a=document.createElement("button");a.textContent=`步驟 ${w.step+1}/${w.item.steps.length}：${w.item.steps[w.step]}`;
+ a.onclick=()=>{if(G.pause)return;w.step++;if(w.step>=w.item.steps.length){w.parts=w.item.parts.map(id=>{const p=make(id);p.where="bench";return p});say("拆解完成！把零件分別丟進桶子。")}bench()};
+ $("#acts").append(a);
+}else w.parts.forEach(p=>box.append(p.e));
+}
+function remove(t){
+t.e.remove();
+if(G.sel===t)G.sel=null;
+if(t.where=="belt")G.belt.splice(G.belt.indexOf(t),1);
+else if(G.bench){G.bench.parts.splice(G.bench.parts.indexOf(t),1);if(!G.bench.parts.length){G.bench=null;bench()}}
+}
+function record(id,ok){const k=G.n+":"+id,s=D.stats[k]||(D.stats[k]=[0,0]);s[0]++;if(!ok)s[1]++;save()}
+function drop(t,bin){
+const d=t.d,ok=d.bin===bin,fire=d.hazard&&bin=="trash";
+record(d.id,ok);
+if(ok){
+ G.ok++;G.combo++;G.best=Math.max(G.best,G.combo);
+ const pts=100+Math.min(G.combo-1,10)*10;G.score+=pts;G.flow=Math.min(1.5,G.flow+.035);
+ remove(t);say(`正確 +${pts}　${d.why}`);
+ if(!hintOn()&&!G.hintsGone&&G.n<3){G.hintsGone=true;say("你已經上手了，顏色提示撤除！");app.querySelectorAll(".item").forEach(e=>e.style.borderColor="")}
+ return;
+}
+G.bad++;G.combo=0;G.flow=Math.max(.75,G.flow-.1);
+const why=d.bin?d.why:`還沒拆解！${d.why}`;
+G.wrong.push([d.n,BINS[bin][0],d.bin?BINS[d.bin][0]:"先拆解",why]);
+remove(t);
+if(fire){
+ G.score=Math.max(0,G.score-400);G.stop=3;$("#game").classList.add("fire");
+ say(`起火警報！停機 3 秒，扣 400 分。${why}`,true);hud();return;
+}
+G.score=Math.max(0,G.score-80);hud();
+G.pause=true;select(null);
+const o=document.createElement("div");o.className="overlay";
+o.innerHTML=`<div class="card" role="alertdialog" aria-label="分類錯誤"><h2>分錯了：${d.n}</h2><p>你丟到「${BINS[bin][0]}」，正確做法是「${d.bin?BINS[d.bin][0]:"先上工作台拆解"}」。</p><p>${why}</p><button class="primary">知道了，繼續</button></div>`;
+$("#game").append(o);const b=o.querySelector("button");b.focus();b.onclick=()=>{o.remove();G.pause=false};
+say(why,true);
+}
+/* ---------- 拖曳 ---------- */
+function grab(ev,t){
+if(!G||G.pause||G.drag)return;
+ev.preventDefault();
+const e=t.e,g=G,x0=ev.clientX,y0=ev.clientY,home_=e.parentNode;let moved=false,ghost=null;
+const target=(x,y)=>{const h=document.elementFromPoint(x,y);return h&&(h.closest(".bin")||h.closest("#bench"))};
+const mark=el=>app.querySelectorAll(".bin").forEach(b=>b.classList.toggle("over",b===el));
+const move=m=>{
+ if(m.pointerId!=ev.pointerId)return;
+ if(!moved&&Math.hypot(m.clientX-x0,m.clientY-y0)<8)return;
+ if(!moved){moved=true;g.drag=t;ghost=e.cloneNode(true);ghost.classList.add("drag");app.append(ghost);e.style.opacity=.25}
+ ghost.style.cssText=`left:${m.clientX-42}px;top:${m.clientY-70}px;border-color:${e.style.borderColor}`;
+ mark(target(m.clientX,m.clientY-24));
+};
+const up=u=>{
+ if(u.pointerId!=ev.pointerId)return;
+ removeEventListener("pointermove",move);removeEventListener("pointerup",up);removeEventListener("pointercancel",up);
+ g.drag=null;e.style.opacity="";if(ghost)ghost.remove();mark(null);
+ if(G!==g||g.pause||!e.isConnected)return;
+ if(u.type=="pointercancel")return;
+ if(!moved)return tap(t);
+ const h=target(u.clientX,u.clientY-24)||target(u.clientX,u.clientY);
+ if(!h)return;
+ if(h.id=="bench")toBench(t);else drop(t,h.dataset.b);
+};
+addEventListener("pointermove",move);addEventListener("pointerup",up);addEventListener("pointercancel",up);
+}
+/* ---------- 結算 ---------- */
+function finish(){
+const g=G,L=LEVELS[g.n],t=g.ok+g.bad+g.miss,acc=t?Math.round(g.ok/t*100):0,pass=g.score>=L.goal&&acc>=70,bonus=Math.round(g.score/5);
+D.money+=bonus;D.passed=D.passed||{};if(pass)D.passed[g.n]=1;
+const cleared=pass&&[1,2,3].every(n=>D.passed[n]),next=[1,2,3].find(n=>!D.passed[n]);D.plays.push({level:g.n,score:g.score,acc,ok:g.ok,bad:g.bad,miss:g.miss});save();G=null;
+screen(`<div class="stripe"></div><h2>${cleared?"恭喜！你已完成通關":pass?"達成今日營運目標！":"今天還沒達標"}</h2>
+${cleared?`<div class="card" style="border-color:var(--accent)"><p>三個關卡全部過關。${D.post?`你的後測成績是 ${D.post.score} / 10。`:"接下來請完成 10 題後測，看看自己進步多少。"}</p>${D.post?"":`<button class="primary" id="post">進入後測</button><button id="later">稍後再說，回首頁</button>`}</div>`:""}
+<div class="card"><p>分數 <b>${g.score}</b>（目標 ${L.goal}）　正確率 <b>${acc}%</b></p><p>正確 ${g.ok}、分錯 ${g.bad}、漏接 ${g.miss}、最高連擊 ${g.best}</p><p>營運獎金 +$${bonus}</p></div>
+<div class="card"><h3>本班反思紀錄</h3>${g.wrong.length?g.wrong.map(w=>`<p><b>${w[0]}</b>：丟到${w[1]}，應該${w[2]}<br><span class="muted">${w[3]}</span></p>`).join(""):"<p>沒有分錯任何物品。</p>"}</div>
+${pass&&!cleared&&next?`<button class="primary" id="nx">前往第 ${next} 關</button>`:""}<button id="re">再玩一次</button><button id="bk">回首頁</button>`);
+on("#nx",()=>intro(next));on("#post",()=>quiz("post"));on("#later",home);on("#re",()=>intro(g.n));on("#bk",home);
+}
+/* ---------- 前後測 ---------- */
+function quiz(kind){
+const order=QUIZ.map((_,i)=>i).sort(()=>Math.random()-.5),ans=Array(10).fill(null);let k=0;
+const show=()=>{
+ const i=order[k],q=QUIZ[i];
+ screen(`<h2>${kind=="pre"?"前測":"後測"}　${k+1} / 10</h2><div class="card"><h3>${q[0]}</h3>${q[1].map((o,j)=>`<button data-a="${j}">${o}</button>`).join("")}</div><button id="bk">放棄作答</button>`);
+ on("[data-a]",b=>{ans[i]=+b.dataset.a;if(++k<10)return show();done()});on("#bk",home);
+};
+const done=()=>{
+ D[kind]={score:ans.filter((a,i)=>a===QUIZ[i][2]).length,ans};save();
+ const review=kind=="post"?`<div class="card"><h3>解答</h3>${QUIZ.map((q,i)=>`<p>${ans[i]===q[2]?"○":"✕"} ${q[0]}<br><span class="muted">正解：${q[1][q[2]]}</span></p>`).join("")}</div>`:`<p class="muted">前測不公布解答，請直接開始遊戲。</p>`;
+ screen(`<h2>${kind=="pre"?"前測":"後測"}完成：${D[kind].score} / 10</h2>${kind=="post"&&D.pre?`<div class="card"><p>前測 ${D.pre.score} → 後測 ${D.post.score}，進步 ${D.post.score-D.pre.score} 題。</p></div>`:""}${review}<button class="primary" id="bk">回首頁</button>`);
+ on("#bk",home);
+};
+show();
+}
+/* ---------- 數據 ---------- */
+function csv(){
+const r=[["code","type","level","item","attempts_or_score","errors_or_accuracy","answers"]];
+for(const k of ["pre","post"])if(D[k])r.push([D.code,k,"","",D[k].score,"",D[k].ans.map((a,i)=>a===QUIZ[i][2]?1:0).join("")]);
+D.plays.forEach(p=>r.push([D.code,"play",p.level,"",p.score,p.acc,""]));
+for(const [k,v] of Object.entries(D.stats)){const [l,id]=k.split(":");r.push([D.code,"item",l,ITEMS[id].n,v[0],v[1],""])}
+return r.map(x=>x.join(",")).join("\n");
+}
+function stats(){
+const rows=Object.entries(D.stats).sort().map(([k,v])=>{const [l,id]=k.split(":");return `<tr><td>${l}</td><td>${ITEMS[id].n}</td><td>${v[0]}</td><td>${v[1]}</td><td>${Math.round(v[1]/v[0]*100)}%</td></tr>`}).join("");
+screen(`<h2>學習數據（${D.code}）</h2><div class="card"><p>前測 ${D.pre?D.pre.score+"/10":"—"}　後測 ${D.post?D.post.score+"/10":"—"}</p></div>
+<div class="card scroll"><h3>各關物品誤判率</h3>${rows?`<table><tr><th>關卡</th><th>物品</th><th>次數</th><th>錯誤</th><th>誤判率</th></tr>${rows}</table>`:"<p class='muted'>玩過關卡後，這裡會列出每樣物品的錯誤次數。</p>"}</div>
+<div class="card"><h3>匯出 CSV</h3><p class="muted">資料只存在這台裝置。請受測者按複製後貼給研究者。</p><textarea id="cs" rows="5" readonly>${csv()}</textarea><button id="cp">複製 CSV</button></div><button class="primary" id="bk">回首頁</button>`);
+on("#bk",home);on("#cp",b=>{const t=$("#cs"),fb=()=>{t.focus();t.select();b.textContent="已選取文字，請手動複製"};try{navigator.clipboard.writeText(t.value).then(()=>b.textContent="已複製",fb)}catch(e){fb()}});
+}
+home();
+</script>
+</body>
+</html>
+
+</body></html>
